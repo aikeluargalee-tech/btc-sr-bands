@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>BTC Support &amp; Resistance Bands + Volume Profile</title>
+    <meta
+      name="description"
+      content="Glanceable Bitcoin (BTC) Support and Resistance bands combined with Volume Profile, Point of Control, and Value Area levels."
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-block">
+          <div class="title-row">
+            <h1 class="app-title">BTC S/R Bands &amp; Volume Profile</h1>
+            <span id="sourceBadge" class="pill pill-muted">Loading feed…</span>
+          </div>
+          <div class="live-metrics">
+            <span id="spotPrice" class="spot-price">—</span>
+            <span id="spotChange" class="spot-change">—</span>
+            <span class="clock-sep" aria-hidden="true">·</span>
+            <span id="dualClock" class="dual-clock">Syncing SGT / UTC…</span>
+          </div>
+        </div>
+
+        <div class="controls-bar" role="toolbar" aria-label="Chart controls">
+          <div class="segmented" role="group" aria-label="Timeframe">
+            <button type="button" class="seg-btn" data-tf="1h" aria-pressed="false">1H</button>
+            <button type="button" class="seg-btn is-active" data-tf="4h" aria-pressed="true">4H</button>
+            <button type="button" class="seg-btn" data-tf="1d" aria-pressed="false">1D</button>
+            <button type="button" class="seg-btn" data-tf="1w" aria-pressed="false">1W</button>
+          </div>
+
+          <label class="select-wrap" aria-label="Candle lookback">
+            <span class="sr-only">Lookback candles</span>
+            <select id="lookbackSelect" class="ctrl-select">
+              <option value="120">120 bars</option>
+              <option value="200" selected>200 bars</option>
+              <option value="350">350 bars</option>
+            </select>
+          </label>
+
+          <div class="segmented" role="group" aria-label="Axis timezone">
+            <button type="button" class="seg-btn is-active" data-tz="SGT" aria-pressed="true">SGT</button>
+            <button type="button" class="seg-btn" data-tz="UTC" aria-pressed="false">UTC</button>
+          </div>
+
+          <button type="button" id="refreshBtn" class="ctrl-btn" title="Refresh live data">
+            ↻ Refresh
+          </button>
+          <button type="button" id="guideBtn" class="ctrl-btn ctrl-btn-accent">
+            ? How to Read
+          </button>
+        </div>
+      </header>
+
+      <div id="errorBanner" class="error-banner" role="alert" hidden>
+        <span aria-hidden="true">⚠</span>
+        <span id="errorText">Unable to load live BTC data.</span>
+        <button type="button" id="retryBtn" class="ctrl-btn">Retry</button>
+      </div>
+
+      <section class="summary-grid" aria-label="At-a-glance BTC summary">
+        <article id="cardStatus" class="summary-card card-status">
+          <div class="card-label">WHERE BTC IS NOW</div>
+          <div class="card-head-row">
+            <span id="statusBadge" class="status-badge tone-neutral">Loading…</span>
+          </div>
+          <p id="statusHeadline" class="card-headline">Fetching live Bitcoin candles and volume…</p>
+          <p id="statusDetail" class="card-sub">Please wait a moment.</p>
+        </article>
+
+        <article class="summary-card card-support">
+          <div class="card-label">▲ NEAREST SUPPORT (FLOOR)</div>
+          <div id="supRange" class="card-range">—</div>
+          <div class="card-meta-row">
+            <span id="supDistance" class="card-distance">—</span>
+            <span id="supStrength" class="strength-pill">—</span>
+          </div>
+          <div id="supDrivers" class="driver-row"></div>
+        </article>
+
+        <article class="summary-card card-resistance">
+          <div class="card-label">▼ NEAREST RESISTANCE (CEILING)</div>
+          <div id="resRange" class="card-range">—</div>
+          <div class="card-meta-row">
+            <span id="resDistance" class="card-distance">—</span>
+            <span id="resStrength" class="strength-pill">—</span>
+          </div>
+          <div id="resDrivers" class="driver-row"></div>
+        </article>
+
+        <article class="summary-card card-vp">
+          <div class="card-label">◆ VOLUME PROFILE KEY LEVELS</div>
+          <div class="vp-stat-row">
+            <span class="vp-key">POC (Magnet)</span>
+            <span id="vpPoc" class="vp-val vp-poc">—</span>
+          </div>
+          <div class="vp-stat-row">
+            <span class="vp-key">Value Area High</span>
+            <span id="vpVah" class="vp-val">—</span>
+          </div>
+          <div class="vp-stat-row">
+            <span class="vp-key">Value Area Low</span>
+            <span id="vpVal" class="vp-val">—</span>
+          </div>
+          <div id="vpPosition" class="vp-pos-tag">—</div>
+        </article>
+      </section>
+
+      <main class="chart-card" aria-label="Interactive BTC chart with support/resistance bands and volume profile">
+        <div class="chart-toolbar">
+          <div class="layer-toggles" role="group" aria-label="Chart layers">
+            <button type="button" class="toggle-chip is-on" data-layer="bands" aria-pressed="true">
+              S/R Bands
+            </button>
+            <button type="button" class="toggle-chip is-on" data-layer="volumeProfile" aria-pressed="true">
+              Volume Profile
+            </button>
+            <button type="button" class="toggle-chip is-on" data-layer="pocVa" aria-pressed="true">
+              POC &amp; Value Area
+            </button>
+            <button type="button" class="toggle-chip is-on" data-layer="lvnGaps" aria-pressed="true">
+              Low-Vol Gaps
+            </button>
+            <button type="button" class="toggle-chip" data-layer="strongOnly" aria-pressed="false">
+              ★ Strong Only
+            </button>
+          </div>
+          <div class="toolbar-right">
+            <span class="hint-text">Scroll to zoom · Drag to pan · Double-click to reset</span>
+            <button type="button" id="resetZoomBtn" class="ctrl-btn ctrl-btn-sm">Reset Zoom</button>
+          </div>
+        </div>
+
+        <div class="canvas-stage">
+          <canvas id="btcChartCanvas" aria-label="BTC candlestick chart with Support/Resistance bands and Volume Profile"></canvas>
+          <div id="chartTooltip" class="chart-tooltip" hidden></div>
+        </div>
+
+        <div class="legend-bar" aria-label="Chart legend">
+          <span class="legend-item"><span class="swatch sw-sup"></span>▲ Support Band (Floor)</span>
+          <span class="legend-item"><span class="swatch sw-res"></span>▼ Resistance Band (Ceiling)</span>
+          <span class="legend-item"><span class="swatch sw-act"></span>● Active Zone</span>
+          <span class="legend-item"><span class="swatch sw-poc"></span>◆ POC (Highest Volume)</span>
+          <span class="legend-item"><span class="swatch sw-va"></span>VAH / VAL (70% Value Area)</span>
+          <span class="legend-item"><span class="swatch sw-lvn"></span>LVN Air Pocket</span>
+        </div>
+      </main>
+
+      <section class="ladder-card" aria-label="Support and resistance price ladder">
+        <div class="ladder-header">
+          <div>
+            <h2 class="section-title">Price Ladder (All Detected Bands)</h2>
+            <p class="section-sub">Click any band below to highlight it on the chart. Click again to clear.</p>
+          </div>
+          <span id="lastUpdated" class="last-updated">Not updated yet</span>
+        </div>
+
+        <div class="table-scroll">
+          <table class="ladder-table">
+            <thead>
+              <tr>
+                <th scope="col">Role</th>
+                <th scope="col">Price Range</th>
+                <th scope="col">Distance</th>
+                <th scope="col">Strength</th>
+                <th scope="col">Confluence Drivers</th>
+              </tr>
+            </thead>
+            <tbody id="ladderBody">
+              <tr>
+                <td colspan="5" class="empty-cell">Loading support and resistance bands…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Live public spot market data (auto-refreshes every 30 seconds when tab is active) ·
+          All timestamps shown strictly in <strong>SGT (UTC+8)</strong> and <strong>UTC</strong>.
+          For educational chart reading only — not financial advice.
+        </p>
+      </footer>
+    </div>
+
+    <dialog id="guideDialog" class="guide-dialog" closedby="any" aria-labelledby="guideTitle">
+      <div class="guide-header">
+        <h2 id="guideTitle">How to Read This Dashboard (Plain English)</h2>
+        <button type="button" id="closeGuideBtn" class="ctrl-btn ctrl-btn-sm" aria-label="Close guide">
+          ✕ Close
+        </button>
+      </div>
+      <div class="guide-body">
+        <div class="guide-item">
+          <h3>▲ Green Support Bands (Floors)</h3>
+          <p>
+            Price zones below Bitcoin where buyers stepped in repeatedly before. Instead of a single
+            thin line, a shaded band accounts for normal crypto wicks and noise.
+          </p>
+        </div>
+        <div class="guide-item">
+          <h3>▼ Red Resistance Bands (Ceilings)</h3>
+          <p>
+            Price zones above Bitcoin where sellers pushed price back down before. A clean break
+            above a red ceiling often turns that same band into a future green floor ("S/R Flip").
+          </p>
+        </div>
+        <div class="guide-item">
+          <h3>Volume Profile (Bars on Right Edge)</h3>
+          <p>
+            Shows how much BTC was actually traded at each price level (not just over time). Long
+            bars mean heavy battlegrounds — strong floors and ceilings. Teal bars show buyer-led
+            volume; rose bars show seller-led volume.
+          </p>
+        </div>
+        <div class="guide-item">
+          <h3>◆ POC, Value Area (VAH / VAL) &amp; LVN Gaps</h3>
+          <p>
+            <strong>POC (gold dashed line)</strong> is the single busiest price — BTC often drifts
+            back toward it like a magnet. <strong>VAH &amp; VAL (blue dashed lines)</strong> wrap
+            around the range where 70% of volume occurred. <strong>LVN Air Pockets</strong> are thin
+            zones with very little trading history where price can move quickly.
+          </p>
+        </div>
+        <div class="guide-item">
+          <h3>Confluence Score (0 – 100)</h3>
+          <p>
+            Every band is scored by combining five independent clues: <strong>Price Structure</strong>
+            (up to 35 pts), <strong>Volume Profile match</strong> (up to 30 pts),
+            <strong>S/R Polarity Flips</strong> (up to 15 pts), <strong>Daily chart alignment</strong>
+            on 1H/4H (up to 12 pts), and <strong>Round-number psychology</strong> (up to 8 pts).
+            <strong>★ Strong</strong> = 70+, <strong>● Medium</strong> = 48–69.
+          </p>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
