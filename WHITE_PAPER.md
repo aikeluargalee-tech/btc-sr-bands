@@ -1,8 +1,8 @@
 # BTC Support/Resistance Bands & Volume Profile (BTC S/R VP)
 ## Technical & Methodology White Paper
 
-- **Version:** 1.0
-- **Published:** 21 Dec 2026 (`00:17 SGT` / `20 Dec 2026, 16:17 UTC`)
+- **Version:** 1.1
+- **Published:** 21 Dec 2026 (`00:26 SGT` / `20 Dec 2026, 16:26 UTC`)
 - **Repository:** `https://github.com/aikeluargalee-tech/btc-sr-bands`
 - **Live Deployment:** `https://aikeluargalee-tech.github.io/btc-sr-bands/`
 - **Disclaimer:** This document and the accompanying software are for **educational market-structure analysis only** and do not constitute financial, investment, or trading advice.
@@ -67,7 +67,7 @@ flowchart LR
 | File | Responsibility | Dependencies |
 | :--- | :--- | :--- |
 | `js/time.js` | Explicit `UTC` and `SGT` (`Asia/Singapore`, `UTC+8`) formatting via `Intl.DateTimeFormat` | None (Web Standard) |
-| `js/data-feed.js` | Multi-exchange OHLCV loader with timeout/abort handling and UTC bucket aggregation | None (`fetch`, `AbortSignal`) |
+| `js/data-feed.js` | Multi-exchange OHLCV loader with timeout/abort handling, UTC bucket aggregation, and optional read-only `GATE` `pack.json` parser (`parseGatePack`) | None (`fetch`, `AbortSignal`) |
 | `js/analytics.js` | Pure, zero-DOM quantitative engine (`ATR`, Volume Profile, swing pivots, clustering, scoring) | None |
 | `js/chart.js` | High-DPI interactive `<canvas>` renderer with zoom, pan, crosshair, right-docked VP, and collision-free labels | `js/time.js` |
 | `js/app.js` | State controller, auto-refresh loop, safe DOM rendering (`replaceChildren()`), and `<dialog>` guide | All `js/*` modules |
@@ -91,6 +91,9 @@ For flat candles ($H - L \le 10^{-9}$), volume splits `55% / 45%` toward the ope
 
 ### Multi-Timeframe (MTF) Fetching
 When viewing `1H` or `4H` charts, `fetchDashboardData()` issues a parallel `Promise.allSettled()` request for **180 Daily (`1D`) candles**. If the secondary daily fetch fails, the primary chart still renders gracefully without blocking the user.
+
+### Optional Read-Only GATE Protocol Overlay (`⊕ GATE Levels`)
+When toggled ON by the user (default OFF so the standalone dashboard stays independent), `js/data-feed.js` fetches `https://aikeluargalee-tech.github.io/BTC-GATE-Protocol/pack.json` (CORS `*`, read-only) and parses its three daily closed-candle decision anchors (`anchors.resistance`, `anchors.support`, `anchors.invalidation`), `layer_a.band_status`, `layer_a.protective_trim_triggered`, `verdict`, `protocol_version`, and `evaluated_utc` (displayed strictly in `SGT` and `UTC`). Left-edge chart pills keep zero collision with right-edge S/R band pills, and the `#gateStrip` bar automatically flags when GATE `SUP` or `RES` aligns with a detected live S/R band (within the band padded by `max(0.25 × width, 0.4%)`). If `pack.json` is unreachable, the standalone chart remains unaffected.
 
 ### Refresh Lifecycle
 - Auto-refreshes every **30 seconds** while the browser tab is visible.
@@ -194,6 +197,7 @@ Executed both locally and on every GitHub Actions deploy (`node --test tests/ana
 3. **Active Zone & polarity flip detection:** Confirms weight-first anchoring keeps high-volume clusters centered on the true volume peak and flags S/R flips accurately.
 4. **Daily MTF confluence boost:** Verifies aligned Daily POC/VAH levels grant positive `mtf` score credit and set `hasDailyConfluence = true`.
 5. **Timezone compliance:** Verifies dual-clock, axis ticks, and tooltips output strictly `SGT` and `UTC` with no `"local"` or foreign timezone labels.
+6. **GATE `pack.json` parser (`parseGatePack`):** Verifies valid anchor prices, `band_status`, `protective_trim_triggered`, `verdict`, and `evaluatedMs` parsing, and confirms malformed/missing payloads reject cleanly.
 
 ### Live Verification Summary
 - **GitHub Actions CI/CD:** Initial push workflow (`50648456613`) passed `test-and-build` in `7s` and `deploy` in `9s` with HTTPS enforced on GitHub Pages.

@@ -1,4 +1,4 @@
-import { fetchDashboardData } from './data-feed.js';
+import { fetchDashboardData, fetchGateOverlay } from './data-feed.js';
 import { computeSRBands } from './analytics.js';
 import { BtcSRChart } from './chart.js';
 import { formatDualClock } from './time.js';
@@ -16,9 +16,13 @@ const state = {
     pocVa: true,
     lvnGaps: true,
     strongOnly: false,
+    gateLevels: false,
   },
   candles: [],
   analysis: null,
+  gateOverlay: null,
+  gateError: null,
+  gateLoading: false,
   source: '',
   lastFetchedAt: null,
   abortController: null,
@@ -56,6 +60,7 @@ const els = {
   resetZoomBtn: document.getElementById('resetZoomBtn'),
   ladderBody: document.getElementById('ladderBody'),
   lastUpdated: document.getElementById('lastUpdated'),
+  gateStrip: document.getElementById('gateStrip'),
   canvas: document.getElementById('btcChartCanvas'),
   tooltip: document.getElementById('chartTooltip'),
 };
@@ -339,6 +344,7 @@ async function loadData(preserveViewport = false) {
     clearError();
     renderHeaderAndSummary(state.analysis);
     renderLadder(state.analysis);
+    renderGateStrip();
     chart.setData(
       { candles: state.candles, analysis: state.analysis, timeframe: state.timeframe },
       preserveViewport,
@@ -355,11 +361,119 @@ async function loadData(preserveViewport = false) {
   }
 }
 
+function findGateBandMatch(price, bands) {
+  if (!Number.isFinite(price) || !Array.isArray(bands)) return null;
+  for (const b of bands) {
+    const pad = Math.max((b.high - b.low) * 0.25, price * 0.004);
+    if (price >= b.low - pad && price <= b.high + pad) return b;
+  }
+  return null;
+}
+
+function renderGateStrip() {
+  const el = els.gateStrip;
+  if (!el) return;
+  if (!state.layers.gateLevels) {
+    el.hidden = true;
+    return;
+  }
+
+  el.hidden = false;
+  el.classList.remove('is-alert');
+
+  if (state.gateLoading && !state.gateOverlay) {
+    const span = document.createElement('span');
+    span.className = 'gate-time';
+    span.style.marginLeft = '0';
+    span.textContent = 'Loading GATE Protocol daily anchors…';
+    el.replaceChildren(span);
+    return;
+  }
+
+  if (state.gateError && !state.gateOverlay) {
+    const span = document.createElement('span');
+    span.className = 'gate-badge';
+    span.textContent = '⚠ GATE unavailable — live chart unaffected';
+    el.replaceChildren(span);
+    return;
+  }
+
+  const g = state.gateOverlay;
+  if (!g?.available) {
+    el.hidden = true;
+    return;
+  }
+
+  if (g.protectiveTrim || g.bandStatus === 'BELOW_INVAL') {
+    el.classList.add('is-alert');
+  }
+
+  const parts = [];
+  const badge = document.createElement('span');
+  badge.className = 'gate-badge';
+  const ver = g.protocolVersion ? `v${g.protocolVersion} ` : '';
+  badge.textContent = `⊕ GATE ${ver}· ${g.bandStatus} · Verdict: ${g.verdict}`;
+  parts.push(badge);
+
+  const addKv = (label, anchor, cls) => {
+    if (!anchor) return;
+    const span = document.createElement('span');
+    span.className = `gate-kv ${cls}`;
+    span.textContent = `${label} ${fmtUsd(anchor.price)}`;
+    parts.push(span);
+  };
+  addKv('RES', g.resistance, 'gate-res');
+  addKv('SUP', g.support, 'gate-sup');
+  addKv('INVAL', g.invalidation, 'gate-inval');
+
+  // Check instant confluence with our live S/R bands
+  const bands = state.analysis?.bands ?? [];
+  const matches = [];
+  const supMatch = g.support ? findGateBandMatch(g.support.price, bands) : null;
+  const resMatch = g.resistance ? findGateBandMatch(g.resistance.price, bands) : null;
+  if (supMatch) matches.push(`SUP aligns w/ ${supMatch.strength} band`);
+  if (resMatch) matches.push(`RES aligns w/ ${resMatch.strength} band`);
+  if (matches.length > 0) {
+    const m = document.createElement('span');
+    m.className = 'gate-match';
+    m.textContent = `★ ${matches.join(' · ')}`;
+    parts.push(m);
+  }
+
+  if (g.evaluatedMs) {
+    const { sgt, utc } = formatDualClock(g.evaluatedMs);
+    const t = document.createElement('span');
+    t.className = 'gate-time';
+    t.textContent = `GATE eval: ${sgt} · ${utc}`;
+    parts.push(t);
+  }
+
+  el.replaceChildren(...parts);
+}
+
+async function loadGateOverlay() {
+  state.gateLoading = true;
+  state.gateError = null;
+  renderGateStrip();
+  try {
+    const overlay = await fetchGateOverlay();
+    state.gateOverlay = overlay;
+    chart.setGateOverlay(overlay);
+  } catch (err) {
+    console.warn('[BTC S/R Bands] GATE overlay unavailable:', err);
+    state.gateError = err.message;
+  } finally {
+    state.gateLoading = false;
+    renderGateStrip();
+  }
+}
+
 function scheduleAutoRefresh() {
   clearInterval(state.refreshTimer);
   state.refreshTimer = setInterval(() => {
     if (!document.hidden) {
       loadData(true);
+      if (state.layers.gateLevels) loadGateOverlay();
     }
   }, AUTO_REFRESH_MS);
 }
@@ -416,10 +530,19 @@ function wireControls() {
       chip.classList.toggle('is-on', state.layers[key]);
       chip.setAttribute('aria-pressed', String(state.layers[key]));
       chart.setLayers({ [key]: state.layers[key] });
+      if (key === 'gateLevels') {
+        renderGateStrip();
+        if (state.layers.gateLevels && !state.gateOverlay && !state.gateLoading) {
+          loadGateOverlay();
+        }
+      }
     });
   }
 
-  els.refreshBtn.addEventListener('click', () => loadData(true));
+  els.refreshBtn.addEventListener('click', () => {
+    loadData(true);
+    if (state.layers.gateLevels) loadGateOverlay();
+  });
   els.retryBtn.addEventListener('click', () => loadData(false));
   els.resetZoomBtn.addEventListener('click', () => chart.resetZoom());
 

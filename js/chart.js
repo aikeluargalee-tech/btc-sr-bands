@@ -77,6 +77,7 @@ export class BtcSRChart {
 
     this.candles = [];
     this.analysis = null;
+    this.gateOverlay = null;
     this.timeframe = '4h';
     this.axisTz = 'SGT';
     this.selectedBandId = null;
@@ -86,6 +87,7 @@ export class BtcSRChart {
       pocVa: true,
       lvnGaps: true,
       strongOnly: false,
+      gateLevels: false,
     };
 
     // Viewport indices into this.candles
@@ -279,6 +281,11 @@ export class BtcSRChart {
     this.scheduleRender();
   }
 
+  setGateOverlay(overlay) {
+    this.gateOverlay = overlay ?? null;
+    this.scheduleRender();
+  }
+
   setSelectedBand(bandId) {
     this.selectedBandId = bandId ?? null;
     this.scheduleRender();
@@ -324,6 +331,22 @@ export class BtcSRChart {
         if (b.low >= min - visibleSpan * 0.2 && b.high <= max + visibleSpan * 0.2) {
           if (b.low < min) min = b.low;
           if (b.high > max) max = b.high;
+        }
+      }
+    }
+
+    // Include nearby GATE anchor levels when overlay is active so lines stay visible
+    if (this.layers.gateLevels && this.gateOverlay?.available) {
+      const visibleSpan = Math.max(max - min, 1);
+      const anchors = [
+        this.gateOverlay.resistance?.price,
+        this.gateOverlay.support?.price,
+        this.gateOverlay.invalidation?.price,
+      ];
+      for (const price of anchors) {
+        if (Number.isFinite(price) && price >= min - visibleSpan * 0.28 && price <= max + visibleSpan * 0.28) {
+          if (price < min) min = price;
+          if (price > max) max = price;
         }
       }
     }
@@ -402,6 +425,11 @@ export class BtcSRChart {
 
     // 6. Candlesticks
     this._drawCandles(ctx, visible, indexToX, priceToY, stepX);
+
+    // 6a. Optional GATE Protocol daily anchor lines (left-edge pills keep zero collision with S/R pills)
+    if (this.layers.gateLevels && this.gateOverlay?.available) {
+      this._drawGateLines(ctx, priceToY);
+    }
 
     // 6b. S/R Band label pills drawn above candles with collision-free spacing
     if (this.layers.bands) {
@@ -709,6 +737,63 @@ export class BtcSRChart {
     ctx.restore();
   }
 
+  _drawGateLines(ctx, priceToY) {
+    const g = this.gateOverlay;
+    if (!g?.available) return;
+
+    const specs = [
+      { anchor: g.resistance, label: 'GATE RES', stroke: '#fb7185', bg: 'rgba(136, 19, 55, 0.94)', text: '#ffe4e6', dash: [8, 4] },
+      { anchor: g.support, label: 'GATE SUP', stroke: '#34d399', bg: 'rgba(6, 78, 59, 0.94)', text: '#d1fae5', dash: [8, 4] },
+      { anchor: g.invalidation, label: 'GATE INVAL · TRIM', stroke: '#fb923c', bg: 'rgba(124, 45, 18, 0.96)', text: '#ffedd5', dash: [11, 3] },
+    ].filter((s) => s.anchor && Number.isFinite(s.anchor.price));
+
+    const pillH = 16;
+    const placed = [];
+    ctx.save();
+    ctx.font = `700 10px ${FONT_MONO}`;
+
+    for (const s of specs) {
+      const y = priceToY(s.anchor.price);
+      if (y < this.plot.top - 6 || y > this.plot.bottom + 6) continue;
+
+      ctx.strokeStyle = s.stroke;
+      ctx.lineWidth = 1.65;
+      ctx.setLineDash(s.dash);
+      ctx.beginPath();
+      ctx.moveTo(this.plot.left, y);
+      ctx.lineTo(this.plot.right, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const label = `${s.label} ${fmtPrice(s.anchor.price)}`;
+      const pillW = ctx.measureText(label).width + 12;
+      const pillX = this.plot.left + 8;
+      let pillY = Math.min(this.plot.bottom - pillH - 2, Math.max(this.plot.top + 2, y - pillH / 2));
+
+      for (const prevY of placed) {
+        if (Math.abs(pillY - prevY) < pillH + 2) {
+          pillY = prevY + pillH + 2;
+        }
+      }
+      pillY = Math.min(this.plot.bottom - pillH - 2, pillY);
+      placed.push(pillY);
+
+      ctx.fillStyle = s.bg;
+      roundRect(ctx, pillX, pillY, pillW, pillH, 4);
+      ctx.fill();
+      ctx.strokeStyle = s.stroke;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = s.text;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, pillX + 6, pillY + pillH / 2 + 0.5);
+    }
+
+    ctx.restore();
+  }
+
   _drawCandles(ctx, visible, indexToX, priceToY, stepX) {
     const bodyW = Math.max(1.5, Math.min(13, stepX * 0.68));
     for (let i = 0; i < visible.length; i += 1) {
@@ -852,6 +937,19 @@ export class BtcSRChart {
             ? 'Support Band'
             : 'Resistance Band';
       rows.push(['Band', `${roleLabel} (${matchingBand.strength} · ${matchingBand.score}/100)`]);
+    }
+    if (this.layers.gateLevels && this.gateOverlay?.available) {
+      const gateCandidates = [
+        ['GATE RES', this.gateOverlay.resistance?.price],
+        ['GATE SUP', this.gateOverlay.support?.price],
+        ['GATE INVAL', this.gateOverlay.invalidation?.price],
+      ];
+      for (const [label, price] of gateCandidates) {
+        if (Number.isFinite(price) && Math.abs(hoveredPrice - price) / price <= 0.004) {
+          rows.push([label, fmtPrice(price)]);
+          break;
+        }
+      }
     }
 
     const fragment = document.createDocumentFragment();

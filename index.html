@@ -130,12 +130,17 @@
             <button type="button" class="toggle-chip" data-layer="strongOnly" aria-pressed="false">
               ★ Strong Only
             </button>
+            <button type="button" class="toggle-chip toggle-gate" data-layer="gateLevels" aria-pressed="false">
+              ⊕ GATE Levels
+            </button>
           </div>
           <div class="toolbar-right">
             <span class="hint-text">Scroll to zoom · Drag to pan · Double-click to reset</span>
             <button type="button" id="resetZoomBtn" class="ctrl-btn ctrl-btn-sm">Reset Zoom</button>
           </div>
         </div>
+
+        <div id="gateStrip" class="gate-strip" aria-live="polite" hidden></div>
 
         <div class="canvas-stage">
           <canvas id="btcChartCanvas" aria-label="BTC candlestick chart with Support/Resistance bands and Volume Profile"></canvas>
@@ -149,6 +154,7 @@
           <span class="legend-item"><span class="swatch sw-poc"></span>◆ POC (Highest Volume)</span>
           <span class="legend-item"><span class="swatch sw-va"></span>VAH / VAL (70% Value Area)</span>
           <span class="legend-item"><span class="swatch sw-lvn"></span>LVN Air Pocket</span>
+          <span class="legend-item"><span class="swatch sw-gate"></span>⊕ GATE Daily Anchors (RES / SUP / INVAL)</span>
         </div>
       </main>
 

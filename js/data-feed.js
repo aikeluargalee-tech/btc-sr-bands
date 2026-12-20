@@ -274,3 +274,56 @@ export async function fetchDashboardData(timeframe, limit = 200, userSignal) {
     fetchedAt: Date.now(),
   };
 }
+
+export const GATE_PACK_URL = 'https://aikeluargalee-tech.github.io/BTC-GATE-Protocol/pack.json';
+
+function normalizeGateAnchor(anchor) {
+  const price = Number(anchor?.price);
+  if (!Number.isFinite(price) || price <= 0) return null;
+  return {
+    price,
+    date: typeof anchor?.date === 'string' ? anchor.date : null,
+    tag: typeof anchor?.tag === 'string' ? anchor.tag : 'OBSERVED',
+  };
+}
+
+/**
+ * Pure parser for BTC-GATE-Protocol pack.json payload.
+ * Returns normalized read-only anchor levels and decision context.
+ * @param {object} raw
+ */
+export function parseGatePack(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.anchors) {
+    throw new Error('Invalid GATE pack.json format (missing anchors)');
+  }
+  const resistance = normalizeGateAnchor(raw.anchors.resistance);
+  const support = normalizeGateAnchor(raw.anchors.support);
+  const invalidation = normalizeGateAnchor(raw.anchors.invalidation);
+  if (!resistance && !support && !invalidation) {
+    throw new Error('GATE pack.json contains no valid anchor prices');
+  }
+  const parsedTime = typeof raw.evaluated_utc === 'string' ? Date.parse(raw.evaluated_utc) : NaN;
+  return {
+    available: true,
+    resistance,
+    support,
+    invalidation,
+    bandStatus: typeof raw.layer_a?.band_status === 'string' ? raw.layer_a.band_status : 'UNKNOWN',
+    protectiveTrim: Boolean(raw.layer_a?.protective_trim_triggered),
+    verdict: typeof raw.verdict === 'string' ? raw.verdict : '—',
+    protocolVersion: typeof raw.protocol_version === 'string' ? raw.protocol_version : '',
+    reportNumber: Number.isFinite(Number(raw.report_number)) ? Number(raw.report_number) : null,
+    evaluatedMs: Number.isFinite(parsedTime) ? parsedTime : null,
+    source: typeof raw.source === 'string' ? raw.source : 'GATE',
+  };
+}
+
+/**
+ * Fetches read-only GATE Protocol daily anchors overlay.
+ * Never throws in a way that blocks the standalone BTC chart if caller handles errors.
+ * @param {AbortSignal} [userSignal]
+ */
+export async function fetchGateOverlay(userSignal) {
+  const raw = await fetchJson(GATE_PACK_URL, userSignal);
+  return parseGatePack(raw);
+}

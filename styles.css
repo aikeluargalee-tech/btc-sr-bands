@@ -521,6 +521,82 @@ body {
   border-color: rgba(56, 189, 248, 0.7);
 }
 
+.toggle-gate.is-on {
+  background: #3a1a07;
+  color: #ffedd5;
+  border-color: rgba(251, 146, 60, 0.85);
+}
+
+.gate-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  background: #141724;
+  border-bottom: 1px solid rgba(251, 146, 60, 0.35);
+  font-size: 0.75rem;
+  color: var(--text-soft);
+}
+
+.gate-strip[hidden] {
+  display: none;
+}
+
+.gate-strip.is-alert {
+  background: #2b130a;
+  border-bottom-color: rgba(251, 146, 60, 0.8);
+}
+
+.gate-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #3a1a07;
+  color: #ffedd5;
+  border: 1px solid rgba(251, 146, 60, 0.7);
+}
+
+.gate-kv {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gate-res {
+  color: #fda4af;
+}
+
+.gate-sup {
+  color: #6ee7b7;
+}
+
+.gate-inval {
+  color: #fdba74;
+}
+
+.gate-match {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #fef3c7;
+  background: #2b1d08;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+
+.gate-time {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  color: var(--text-muted);
+}
+
 .toolbar-right {
   display: flex;
   align-items: center;
@@ -639,6 +715,12 @@ body {
 .sw-lvn {
   background: rgba(251, 191, 36, 0.16);
   border: 1px dashed rgba(251, 191, 36, 0.65);
+}
+
+.sw-gate {
+  background: transparent;
+  border-top: 2px dashed #fb923c;
+  height: 2px;
 }
 
 /* ---------- Price Ladder ---------- */

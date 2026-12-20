@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { computeVolumeProfile, computeSRBands } from '../js/analytics.js';
 import { formatDualClock, formatAxisTick, formatTooltipTime } from '../js/time.js';
+import { parseGatePack } from '../js/data-feed.js';
 
 function makeBimodalCandles() {
   // Price clusters around 90,000 (support, heavy vol) and 100,000 (resistance, heavy vol)
@@ -188,4 +189,35 @@ test('time helpers strictly format UTC and SGT without ambiguous local labels', 
   assert.match(tooltip, /SGT/);
   assert.match(tooltip, /UTC/);
   assert.ok(!/local|EST|EDT|PST|PDT|GMT/i.test(tooltip));
+});
+
+test('parseGatePack parses valid GATE pack.json and rejects malformed payloads', () => {
+  const sample = {
+    protocol_version: '1.2',
+    evaluated_utc: '2026-12-20T04:58:33Z',
+    source: 'OKX',
+    report_number: 25,
+    verdict: 'WAIT',
+    anchors: {
+      resistance: { date: '2026-12-09', price: 51100.1, tag: 'OBSERVED' },
+      support: { date: '2026-12-16', price: 42511.6, tag: 'OBSERVED' },
+      invalidation: { date: '2026-12-05', price: 40787.1, tag: 'OBSERVED' },
+    },
+    layer_a: {
+      band_status: 'MID_RANGE',
+      protective_trim_triggered: false,
+    },
+  };
+  const parsed = parseGatePack(sample);
+  assert.equal(parsed.available, true);
+  assert.equal(parsed.resistance.price, 51100.1);
+  assert.equal(parsed.support.price, 42511.6);
+  assert.equal(parsed.invalidation.price, 40787.1);
+  assert.equal(parsed.bandStatus, 'MID_RANGE');
+  assert.equal(parsed.protectiveTrim, false);
+  assert.equal(parsed.verdict, 'WAIT');
+  assert.equal(parsed.evaluatedMs, Date.parse('2026-12-20T04:58:33Z'));
+
+  assert.throws(() => parseGatePack({}), /anchors/);
+  assert.throws(() => parseGatePack({ anchors: { resistance: { price: -5 } } }), /valid anchor/);
 });
