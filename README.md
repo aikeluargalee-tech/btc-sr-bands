@@ -42,6 +42,7 @@ All times are displayed strictly in **SGT (UTC+8)** and **UTC**.
 This project is set up for **GitHub Pages** with a built-in **GitHub Actions** workflow ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)):
 
 - **Repository:** `https://github.com/aikeluargalee-tech/btc-sr-bands`
+- **White Paper:** [`WHITE_PAPER.md`](WHITE_PAPER.md) — Full methodology, formulas, architecture, test verification, and limitations.
 - **Live Website (GitHub Pages):** `https://aikeluargalee-tech.github.io/btc-sr-bands/`
 - **Run Workflow (Manual Deploy):** Go to the **Actions** tab → **Deploy BTC S/R Bands to GitHub Pages** → **Run workflow**. Every deploy runs the automated unit tests (`node --test tests/analytics.test.mjs`) before publishing the site.
 - **Auto-updates:** Once published, you do not need to run workflows to refresh prices — the page fetches live BTC candles directly from public exchanges every 30 seconds in your browser.
